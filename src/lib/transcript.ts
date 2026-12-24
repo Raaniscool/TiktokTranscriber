@@ -1,0 +1,8 @@
+import type {Transcript,TranscriptSegment} from "../types";
+export function formatTime(seconds:number):string{if(!Number.isFinite(seconds)||seconds<0)return"00:00";const n=Math.floor(seconds),h=Math.floor(n/3600),m=Math.floor((n%3600)/60),s=n%60;return h>0?[h,m,s].map(v=>String(v).padStart(2,"0")).join(":"):[m,s].map(v=>String(v).padStart(2,"0")).join(":");}
+function srtTime(seconds:number):string{const v=Math.max(0,seconds),h=Math.floor(v/3600),m=Math.floor((v%3600)/60),s=Math.floor(v%60),ms=Math.floor((v-Math.floor(v))*1000);return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(ms).padStart(3,"0")}`;}
+export function toSrt(segments:TranscriptSegment[]):string{return segments.map((s,i)=>`${i+1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${s.text.trim()}\n`).join("\n");}
+export function downloadText(filename:string,content:string,mime="text/plain;charset=utf-8"){const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+export function safeTitle(v:string):string{return v.replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||"transcript";}
+export function isTikTokUrl(value:string):boolean{try{const u=new URL(value),h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="tiktok.com"||h.endsWith(".tiktok.com"));}catch{return false;}}
+export function fromApi(data:Omit<Transcript,"source">,source:Transcript["source"]="upload"):Transcript{return{...data,source};}
