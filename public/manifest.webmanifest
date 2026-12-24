@@ -1,0 +1,8 @@
+{
+  "name":"Transcribely — TikTok Transcriber",
+  "short_name":"Transcribely",
+  "description":"Turn videos into clear, timestamped transcripts.",
+  "start_url":"/","display":"standalone","background_color":"#0b0d12","theme_color":"#0b0d12",
+  "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}],
+  "share_target":{"action":"/","method":"GET","enctype":"application/x-www-form-urlencoded","params":{"title":"title","text":"text","url":"url"}}
+}
