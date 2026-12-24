@@ -71,6 +71,14 @@ Backend variables (see `backend/.env.example`):
 
 The OpenAI key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key. Paid API routes are blocked unless a private `TRANSCRIBELY_ACCESS_TOKEN` is also configured. CORS is not authentication.
 
+Generate a private token on your computer with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Set the generated value as `TRANSCRIBELY_ACCESS_TOKEN` in the backend environment. Then open **Backend access settings** in the app and paste the same value. The app stores it locally and sends it in an Authorization header; it is not included in the source code or IPA. Never commit the token.
+
 ## API routes
 
 - `GET /health`
@@ -108,6 +116,6 @@ The IPA is unsigned. It must be signed with a compatible Apple development/distr
 
 The iOS app is a client. The FastAPI backend must be deployed separately with FFmpeg and the server-side `OPENAI_API_KEY`.
 
-Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Configure `CORS_ORIGINS` on the backend to include the exact web-app origin plus `capacitor://localhost` and `https://localhost` for Capacitor iOS. Never put the OpenAI API key in a Vite variable or client-side file.
+Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Configure `CORS_ORIGINS` on the backend to include the exact web-app origin plus `capacitor://localhost` and `https://localhost` for Capacitor iOS. Enter the same backend access token in the app's **Backend access settings**. Never put the OpenAI API key or access token in a Vite variable or client-side file.
 
 If `VITE_API_BASE_URL` is not set or malformed, the app can still be opened to test its interface, navigation, and local transcript history. Upload, TikTok link inspection, and translation show a clear setup message instead of attempting a malformed relative request.
