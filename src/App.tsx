@@ -49,11 +49,6 @@ export default function App(){
   if(selectedMedia)await removeLocalMedia(selectedMedia.filePath).catch(()=>undefined);
   setSelectedMedia(null);setError("");setNotice("");
  }
- async function handleInspect(){
-  if(!link.trim()){setError("Paste a TikTok link or choose the saved video from Photos or Files.");return;}
-  setNotice("A TikTok link alone does not provide the audio file. Save the video to Photos or Files, then choose it here. Transcribely will process the saved file locally.");
-  setError("");
- }
  async function handleTranscribe(){
   if(!selectedMedia||busy)return;
   setError("");setNotice("");setBusy(true);setProgress(5);
@@ -76,7 +71,7 @@ export default function App(){
   }catch(e){setError(e instanceof Error?e.message:"Local transcription failed. Please try again.");}
   finally{setBusy(false);setProgress(0);setTaskLabel("");}
  }
- function openTranscript(item:Transcript){setSelected(item);setTranslated("");setView("detail");}
+ function openTranscript(item:Transcript){setSelected(item);setView("detail");}
  async function copyText(text:string){try{await navigator.clipboard.writeText(text);setNotice("Copied to clipboard.");window.setTimeout(()=>setNotice(""),2200);}catch{setError("Clipboard access isn't available. Use the export button instead.");}}
  function shareTranscript(item:Transcript){if(navigator.share)void navigator.share({title:item.title,text:item.text}).catch(()=>undefined);else void copyText(item.text);}
 
