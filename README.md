@@ -63,12 +63,13 @@ Backend variables (see `backend/.env.example`):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | — | Server-side key required for transcription and translation |
+| `TRANSCRIBELY_ACCESS_TOKEN` | — | Private 32+ character bearer token required when the OpenAI key is set |
 | `TRANSCRIPTION_MODEL` | `whisper-1` | Speech-to-text model; Whisper is used for segment timestamps |
 | `TRANSLATION_MODEL` | `gpt-4o-mini` | Text translation model |
 | `CORS_ORIGINS` | localhost origins | Comma-separated allowed frontend origins |
 | `MAX_UPLOAD_MB` | `100` | Maximum uploaded media file size |
 
-The key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key. Keep the backend private to your intended users or add authentication and request limits before sharing its URL publicly; CORS is not authentication.
+The OpenAI key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key. Paid API routes are blocked unless a private `TRANSCRIBELY_ACCESS_TOKEN` is also configured. CORS is not authentication.
 
 ## API routes
 
@@ -79,7 +80,7 @@ The key is only read by the backend. Do not put it in a `VITE_*` variable or cli
 
 ## Deployment
 
-The frontend can be deployed as a static Vite site. The backend needs a server/container with FFmpeg, upload support, and a protected API key. A starter Render config is included in `render.yaml`; configure `OPENAI_API_KEY` and `CORS_ORIGINS` in the backend service. Set `VITE_API_BASE_URL` at frontend build time to the backend URL.
+The frontend can be deployed as a static Vite site. The backend needs a server/container with FFmpeg, upload support, and a protected API key. A starter Render config is included in `render.yaml`; configure `OPENAI_API_KEY`, `TRANSCRIBELY_ACCESS_TOKEN`, and `CORS_ORIGINS` in the backend service. Set `VITE_API_BASE_URL` at frontend build time to the backend URL.
 
 Do not deploy the transcription API as a static site or expose the API key in the browser.
 
@@ -109,4 +110,4 @@ The iOS app is a client. The FastAPI backend must be deployed separately with FF
 
 Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Configure `CORS_ORIGINS` on the backend to include the exact web-app origin plus `capacitor://localhost` and `https://localhost` for Capacitor iOS. Never put the OpenAI API key in a Vite variable or client-side file.
 
-If `VITE_API_BASE_URL` is not set, the app can still be opened to test its interface, navigation, and local transcript history, but transcription, TikTok link inspection, and translation will not connect to the backend.
+If `VITE_API_BASE_URL` is not set or malformed, the app can still be opened to test its interface, navigation, and local transcript history. Upload, TikTok link inspection, and translation show a clear setup message instead of attempting a malformed relative request.
