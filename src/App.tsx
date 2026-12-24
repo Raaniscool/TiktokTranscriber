@@ -36,8 +36,8 @@ export default function App(){
   if(!nativeAvailable){setError("Open the Transcribely iPhone app to use the on-device media picker.");return;}
   setError("");setNotice("");
   try{
-   if(selectedMedia)await removeLocalMedia(selectedMedia.filePath);
    const picked=await pickLocalMedia(source);
+   if(selectedMedia)await removeLocalMedia(selectedMedia.filePath);
    setSelectedMedia(picked);
    setNotice("Selected "+picked.fileName+". The file will stay on this iPhone while Whisper processes it.");
   }catch(e){
