@@ -1,6 +1,30 @@
 import type { LinkPreview, Transcript, TranscriptSegment } from "../types";
 
 const rawApiBase = (import.meta.env.VITE_API_BASE_URL || "").trim();
+const ACCESS_TOKEN_STORAGE_KEY = "transcribely-api-access-token";
+
+export function getApiAccessToken(): string {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveApiAccessToken(value: string): void {
+  try {
+    const token = value.trim();
+    if (token) localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+  } catch {
+    throw new Error("This device could not save the private backend key. Check available browser storage.");
+  }
+}
+
+function authorizationHeaders(): Record<string, string> {
+  const token = getApiAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 function getApiBase(): string {
   if (!rawApiBase) {
@@ -121,7 +145,7 @@ export async function transcribeMedia(file: File, onProgress?: (value: number) =
   body.append("file", file);
   onProgress?.(8);
 
-  const response = await request(endpoint("/api/transcribe"), { method: "POST", body });
+  const response = await request(endpoint("/api/transcribe"), { method: "POST", headers: authorizationHeaders(), body });
   onProgress?.(92);
   if (!response.ok) throw await responseError(response);
 
@@ -140,7 +164,7 @@ export async function transcribeMedia(file: File, onProgress?: (value: number) =
 export async function inspectTikTokLink(url: string): Promise<LinkPreview> {
   const response = await request(endpoint("/api/links/inspect"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authorizationHeaders() },
     body: JSON.stringify({ url }),
   });
   if (!response.ok) throw await responseError(response);
@@ -162,7 +186,7 @@ export async function inspectTikTokLink(url: string): Promise<LinkPreview> {
 export async function translateTranscript(text: string, targetLanguage: string): Promise<string> {
   const response = await request(endpoint("/api/translate"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authorizationHeaders() },
     body: JSON.stringify({ text, target_language: targetLanguage }),
   });
   if (!response.ok) throw await responseError(response);
