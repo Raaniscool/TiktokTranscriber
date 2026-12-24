@@ -8,6 +8,8 @@ services:
     envVars:
       - key: OPENAI_API_KEY
         sync: false
+      - key: TRANSCRIBELY_ACCESS_TOKEN
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: MAX_UPLOAD_MB
