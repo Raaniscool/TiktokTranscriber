@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: transcribely-api
+    runtime: docker
+    rootDir: backend
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MAX_UPLOAD_MB
+        value: "100"
+      - key: TRANSCRIPTION_MODEL
+        value: whisper-1
+      - key: TRANSLATION_MODEL
+        value: gpt-4o-mini
