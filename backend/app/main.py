@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import shutil
@@ -53,10 +54,24 @@ def is_tiktok_url(value: str) -> bool:
 def normalize_segment(segment: Any, offset: float = 0.0) -> dict[str, Any]:
     if hasattr(segment, "model_dump"):
         segment = segment.model_dump()
+    if not isinstance(segment, dict):
+        return {"start": round(max(0.0, offset), 3), "end": round(max(0.0, offset), 3), "text": ""}
+
+    try:
+        start = float(segment.get("start") or 0.0) + offset
+        end = float(segment.get("end") or 0.0) + offset
+    except (TypeError, ValueError):
+        start = end = offset
+    if not math.isfinite(start):
+        start = offset
+    if not math.isfinite(end):
+        end = start
+    start = max(0.0, start)
+    end = max(start, end)
     return {
-        "start": round(float(segment.get("start", 0)) + offset, 3),
-        "end": round(float(segment.get("end", 0)) + offset, 3),
-        "text": str(segment.get("text", "")).strip(),
+        "start": round(start, 3),
+        "end": round(end, 3),
+        "text": str(segment.get("text") or "").strip(),
     }
 
 
@@ -111,8 +126,9 @@ def transcribe_chunks(chunks: list[tuple[Path, float]]) -> tuple[str, list[dict[
             raise HTTPException(status_code=502, detail="Speech transcription failed. Check the backend logs and API account configuration.") from exc
 
         data = response.model_dump() if hasattr(response, "model_dump") else response
-        if data.get("text", "").strip():
-            texts.append(data["text"].strip())
+        transcript_text = str(data.get("text") or "").strip()
+        if transcript_text:
+            texts.append(transcript_text)
         if data.get("language") and not detected_language:
             detected_language = str(data["language"])
         segments.extend(normalize_segment(item, offset) for item in (data.get("segments") or []))
@@ -130,7 +146,7 @@ def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
     original_name = Path(file.filename or "video").name
     extension = Path(original_name).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=415, detail="Unsupported file type. Upload MP4, MOV, WebM, MP3, WAV, or M4A.")
+        raise HTTPException(status_code=415, detail="Unsupported file type. Upload MP4, MOV, M4V, WebM, MP3, WAV, M4A, AAC, OGG, or FLAC.")
     if not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(status_code=503, detail="The backend is missing OPENAI_API_KEY. Configure it in the backend service environment.")
     if not shutil.which("ffmpeg"):
