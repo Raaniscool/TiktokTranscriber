@@ -1,0 +1,8 @@
+{
+  "appId": "com.raaniscool.transcribely",
+  "appName": "Transcribely",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
