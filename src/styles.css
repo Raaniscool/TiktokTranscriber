@@ -18,3 +18,10 @@
 .api-key-row input::placeholder{color:#626a7c}
 .api-settings-body small{display:block;margin-top:8px;color:#7f8798;font-size:8px}
 @media(max-width:600px){.api-settings{margin:-4px 0 15px}.api-key-row{align-items:stretch;flex-direction:column}.api-key-row .secondary-button{width:100%}}
+
+
+.media-pick-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.media-pick-actions .browse-button,.media-pick-actions .secondary-button{margin-top:0;min-height:36px}
+.media-pick-actions .secondary-button{font-size:10px}
+.link-panel .media-pick-actions{justify-content:flex-start;margin-top:14px}
+@media(max-width:560px){.media-pick-actions{width:100%;flex-direction:column}.media-pick-actions button{width:min(100%,240px)}.link-panel .media-pick-actions{align-items:stretch}.link-panel .media-pick-actions button{width:100%}}
