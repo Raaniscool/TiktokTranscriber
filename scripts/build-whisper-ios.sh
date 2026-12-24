@@ -69,16 +69,20 @@ for header in ggml.h ggml-alloc.h ggml-backend.h ggml-metal.h ggml-cpu.h ggml-bl
   if [[ -f "$SOURCE_DIR/ggml/include/$header" ]]; then cp "$SOURCE_DIR/ggml/include/$header" "$FRAMEWORK_OUT/Headers/"; fi
 done
 
-cat > "$FRAMEWORK_OUT/Modules/module.modulemap" <<'MODULEMAP'
-framework module whisper {
-  umbrella "Headers"
-  link "c++"
-  link framework "Accelerate"
-  link framework "Metal"
-  link framework "Foundation"
-  export *
-}
-MODULEMAP
+{
+  echo 'framework module whisper {'
+  for header in whisper.h parakeet.h ggml.h ggml-alloc.h ggml-backend.h ggml-metal.h ggml-cpu.h ggml-blas.h gguf.h; do
+    if [[ -f "$FRAMEWORK_OUT/Headers/$header" ]]; then
+      echo "  header \"$header\""
+    fi
+  done
+  echo '  link "c++"'
+  echo '  link framework "Accelerate"'
+  echo '  link framework "Metal"'
+  echo '  link framework "Foundation"'
+  echo '  export *'
+  echo '}'
+} > "$FRAMEWORK_OUT/Modules/module.modulemap"
 
 cat > "$FRAMEWORK_OUT/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
