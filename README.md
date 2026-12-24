@@ -21,7 +21,7 @@ A native iOS Share Extension requires a separate Xcode target and is not include
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 24+
 - Python 3.11+
 - FFmpeg available on PATH
 - An OpenAI API key with API billing enabled
@@ -68,7 +68,7 @@ Backend variables (see `backend/.env.example`):
 | `CORS_ORIGINS` | localhost origins | Comma-separated allowed frontend origins |
 | `MAX_UPLOAD_MB` | `100` | Maximum uploaded media file size |
 
-The key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key.
+The key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key. Keep the backend private to your intended users or add authentication and request limits before sharing its URL publicly; CORS is not authentication.
 
 ## API routes
 
@@ -107,6 +107,6 @@ The IPA is unsigned. It must be signed with a compatible Apple development/distr
 
 The iOS app is a client. The FastAPI backend must be deployed separately with FFmpeg and the server-side `OPENAI_API_KEY`.
 
-Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Never put the OpenAI API key in a Vite variable or client-side file.
+Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Configure `CORS_ORIGINS` on the backend to include the exact web-app origin plus `capacitor://localhost` and `https://localhost` for Capacitor iOS. Never put the OpenAI API key in a Vite variable or client-side file.
 
 If `VITE_API_BASE_URL` is not set, the app can still be opened to test its interface, navigation, and local transcript history, but transcription, TikTok link inspection, and translation will not connect to the backend.
