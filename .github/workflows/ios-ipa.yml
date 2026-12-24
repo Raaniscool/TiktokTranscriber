@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'native/**'
+      - 'scripts/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'
@@ -16,13 +18,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: transcribely-ios-ipa-${{ github.ref }}
+  group: transcribely-ios-ipa-main
   cancel-in-progress: false
 
 jobs:
   build-unsigned-ipa:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out app source
         uses: actions/checkout@v4
@@ -32,13 +34,11 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install dependencies
+      - name: Install JavaScript dependencies
         run: npm install
 
       - name: Build web app
         run: npm run build
-        env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
 
       - name: Generate Capacitor iOS project
         run: |
@@ -46,6 +46,16 @@ jobs:
             npx cap add ios
           fi
           npx cap sync ios
+
+      - name: Build Whisper.cpp for iOS
+        run: bash scripts/build-whisper-ios.sh
+
+      - name: Add native Whisper plugin to Xcode project
+        run: |
+          cp native/ios/TranscribelyWhisperPlugin.swift ios/App/App/TranscribelyWhisperPlugin.swift
+          cp native/ios/CapacitorView.swift ios/App/App/CapacitorView.swift
+          sudo gem install xcodeproj --no-document
+          ruby scripts/attach-whisper-ios.rb
 
       - name: Build unsigned iOS app
         run: |
@@ -66,7 +76,6 @@ jobs:
           test -d "$APP_PATH"
           test -f "$PLIST"
 
-          # Ensure metadata required by sideloading tools is present.
           /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string App' "$PLIST"
           /usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$PLIST" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$PLIST"
 
@@ -90,5 +99,3 @@ jobs:
           path: Transcribely-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
-
-# Rebuild trigger after repository visibility was changed.
