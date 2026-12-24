@@ -7,7 +7,8 @@ import {inspectTikTokLink,transcribeMedia,translateTranscript} from "./lib/api";
 const STORAGE_KEY="transcribely-history-v1";
 type View="home"|"history"|"detail";
 type InputMode="link"|"upload";
-function readHistory():Transcript[]{try{const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]") as Transcript[];return Array.isArray(v)?v:[];}catch{return[];}}
+function isStoredTranscript(value:unknown):value is Transcript{if(!value||typeof value!=="object")return false;const item=value as Partial<Transcript>;return typeof item.id==="string"&&typeof item.title==="string"&&typeof item.createdAt==="string"&&Number.isFinite(Date.parse(item.createdAt))&&typeof item.text==="string"&&typeof item.duration==="number"&&Number.isFinite(item.duration)&&Array.isArray(item.segments)&&item.segments.every(segment=>Boolean(segment)&&typeof segment==="object"&&Number.isFinite((segment as {start?:number}).start)&&Number.isFinite((segment as {end?:number}).end)&&typeof (segment as {text?:string}).text==="string");}
+function readHistory():Transcript[]{try{const v:unknown=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(v)?v.filter(isStoredTranscript):[];}catch{return[];}}
 
 export default function App(){
  const [view,setView]=useState<View>("home"),[mode,setMode]=useState<InputMode>("upload");
