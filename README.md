@@ -1,121 +1,80 @@
-# TikTok Transcriber
+# Transcribely
 
-A mobile-first video transcription app. Version 0.1 includes a responsive React interface, a FastAPI processing service, upload of video/audio files, timestamped transcripts, browser-local history, TXT/SRT export, translation, and TikTok link inspection.
+Transcribely turns video and audio into timestamped transcripts using **Whisper.cpp running locally on your iPhone**.
 
-## Included in v0.1
+The native iOS app does not upload your media to a transcription API. No OpenAI API key, usage-based transcription billing, or transcription server is required.
 
-- Upload video/audio from a phone or computer.
-- Extract audio using FFmpeg and transcribe it using the OpenAI speech-to-text API.
-- Return timestamped transcript segments.
-- Search and open recent transcripts saved in this browser.
-- Copy transcripts and export TXT or SRT.
-- Translate transcript text using the configured text model.
-- Inspect TikTok links using TikTok's public oEmbed metadata endpoint.
-- Accept shared text/URLs through PWA share-target implementations that support it.
+## What works in this version
 
-## TikTok link limitation
+- Choose a video from the iPhone Photos picker.
+- Choose video or audio files through the iOS Files picker.
+- Download the multilingual Whisper Base model once, then reuse it on the device.
+- Transcribe audio locally with Whisper.cpp and Apple Metal acceleration.
+- Detect the spoken language and return timestamped segments.
+- Save transcript history locally in the app.
+- Copy transcripts and export TXT or SRT files.
+- Share transcript text through the iOS share sheet.
 
-A TikTok URL does not reliably expose the video's audio. The app does **not** scrape TikTok, bypass access controls, or download videos from the platform. Link inspection can show public embed metadata, but transcription requires an audio/video file that the user is allowed to access and upload. If a shared item arrives as only a URL, use the upload option as the fallback.
+## First run and offline use
 
-A native iOS Share Extension requires a separate Xcode target and is not included in this web-first starter. The responsive app can be added to an iPhone Home Screen; native iOS share-sheet integration is a follow-up milestone.
+The first transcription downloads the Whisper Base model from Hugging Face (about 142 MiB). An internet connection is needed for this one-time download. The model is saved in the app's Application Support directory.
 
-## Requirements
+After the model has downloaded, transcription itself works offline. Videos and audio are copied into the app's temporary cache for processing and are removed after a successful transcription. Transcript history remains on the device.
+
+Whisper Base is multilingual. It needs more memory than the Tiny model, so processing speed and the longest practical video depend on the iPhone model and available memory.
+
+## TikTok videos
+
+A TikTok URL is not the video or audio file. Transcribely does not scrape TikTok, bypass access controls, or download protected media from a link.
+
+To transcribe a TikTok video, save or export a video you are allowed to use to Photos or Files, then select that local file in Transcribely. The transcription is still performed locally.
+
+## Translation
+
+Cloud translation has been removed. Offline translation is not included in this first local-Whisper version and is a separate future feature.
+
+## Run the web interface
+
+The browser preview is useful for reviewing the UI and transcript-history screens, but native Whisper inference and the iOS Photos/Files pickers work only in the installed iPhone app.
+
+Requirements:
 
 - Node.js 24+
-- Python 3.11+
-- FFmpeg available on PATH
-- An OpenAI API key with API billing enabled
+- npm
 
-## Run locally
-
-### 1. Start the backend
-
-```bash
-cd backend
-python -m venv .venv
-# Windows:
-.venv\\Scripts\\activate
-# macOS/Linux:
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# Add your key to backend/.env. Never commit the real key.
-uvicorn app.main:app --reload --port 8000
-```
-
-Install FFmpeg separately on your machine and make sure the `ffmpeg` command is available in PATH.
-
-### 2. Start the frontend
-
-In a second terminal, from the repository root:
-
-```bash
+~~~bash
 npm install
 npm run dev
-```
+~~~
 
-Open http://localhost:5173. Vite proxies API calls to http://localhost:8000.
-
-## Environment variables
-
-Backend variables (see `backend/.env.example`):
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | — | Server-side key required for transcription and translation |
-| `TRANSCRIBELY_ACCESS_TOKEN` | — | Private 32+ character bearer token required when the OpenAI key is set |
-| `TRANSCRIPTION_MODEL` | `whisper-1` | Speech-to-text model; Whisper is used for segment timestamps |
-| `TRANSLATION_MODEL` | `gpt-4o-mini` | Text translation model |
-| `CORS_ORIGINS` | localhost origins | Comma-separated allowed frontend origins |
-| `MAX_UPLOAD_MB` | `100` | Maximum uploaded media file size |
-
-The OpenAI key is only read by the backend. Do not put it in a `VITE_*` variable or client-side code. API usage can incur charges under the API account that owns the key. Paid API routes are blocked unless a private `TRANSCRIBELY_ACCESS_TOKEN` is also configured. CORS is not authentication.
-
-Generate a private token on your computer with:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-Set the generated value as `TRANSCRIBELY_ACCESS_TOKEN` in the backend environment. Then open **Backend access settings** in the app and paste the same value. The app stores it locally and sends it in an Authorization header; it is not included in the source code or IPA. Never commit the token.
-
-## API routes
-
-- `GET /health`
-- `POST /api/transcribe` — multipart form field: `file`
-- `POST /api/links/inspect` — JSON body: `{ "url": "https://www.tiktok.com/..." }`
-- `POST /api/translate` — JSON body: `{ "text": "...", "target_language": "Spanish" }`
-
-## Deployment
-
-The frontend can be deployed as a static Vite site. The backend needs a server/container with FFmpeg, upload support, and a protected API key. A starter Render config is included in `render.yaml`; configure `OPENAI_API_KEY`, `TRANSCRIBELY_ACCESS_TOKEN`, and `CORS_ORIGINS` in the backend service. Set `VITE_API_BASE_URL` at frontend build time to the backend URL.
-
-Do not deploy the transcription API as a static site or expose the API key in the browser.
-
-## Privacy and limits
-
-Uploaded media is written to a temporary directory and removed when processing finishes. Transcript history is stored in browser localStorage on the current device; clearing site data removes it. This starter has no accounts or cloud sync. Uploaded media audio is sent to the configured transcription provider.
-
-## Development status
-
-This is a working foundation, not a finished App Store app. A native iOS share extension, reliable provider-authorized link-to-audio ingestion, multi-speaker diarization, account sync, and advanced subtitle editing remain follow-up work.
-
+Open the local Vite URL printed in the terminal. The browser preview will explain that the native Whisper engine is unavailable there.
 
 ## iOS build
 
-The iOS wrapper is generated by Capacitor in GitHub Actions. Every successful workflow run uploads an unsigned IPA artifact named `Transcribely-unsigned-IPA`.
+The GitHub Actions workflow builds Whisper.cpp and packages it into the Capacitor iOS app.
 
-1. Open the **Actions** tab.
+1. Open the repository's **Actions** tab.
 2. Select **Build Transcribely iOS IPA**.
-3. Select **Run workflow** (or wait for a push to `main` that changes app files).
-4. Open the completed run and download the `Transcribely-unsigned-IPA` artifact.
+3. Select **Run workflow**, or push an app change to main.
+4. When the workflow succeeds, download the **Transcribely-unsigned-IPA** artifact.
 
-The IPA is unsigned. It must be signed with a compatible Apple development/distribution identity and provisioning profile, or processed by a supported sideloading tool, before it can be installed. An unsigned IPA is not directly installable on a standard iPhone.
+The build pins Whisper.cpp to v1.7.5, compiles an iOS arm64 static framework with Metal support, and links the native Capacitor plugin. The iOS deployment target is 16.4.
 
-## Backend connection
+The generated IPA is unsigned. It must be signed with a compatible Apple development/distribution identity and provisioning profile, or processed by a supported sideloading tool, before it can be installed on a standard iPhone.
 
-The iOS app is a client. The FastAPI backend must be deployed separately with FFmpeg and the server-side `OPENAI_API_KEY`.
+## Project structure
 
-Set the GitHub Actions repository variable `VITE_API_BASE_URL` to the deployed backend's HTTPS base URL before running the iOS workflow. The frontend build injects that public API base URL into the app. Configure `CORS_ORIGINS` on the backend to include the exact web-app origin plus `capacitor://localhost` and `https://localhost` for Capacitor iOS. Enter the same backend access token in the app's **Backend access settings**. Never put the OpenAI API key or access token in a Vite variable or client-side file.
+- src/ — React interface and transcript history.
+- src/lib/whisper.ts — TypeScript bridge to the native iOS plugin.
+- native/ios/ — Swift Capacitor view controller and Whisper plugin.
+- scripts/build-whisper-ios.sh — Builds the Whisper.cpp iOS framework from source.
+- scripts/attach-whisper-ios.rb — Adds the local plugin and framework to the generated Xcode project.
+- .github/workflows/ios-ipa.yml — Builds and packages the unsigned iOS IPA.
+- backend/ — Legacy FastAPI prototype; it is not used by the current iPhone app or IPA build.
 
-If `VITE_API_BASE_URL` is not set or malformed, the app can still be opened to test its interface, navigation, and local transcript history. Upload, TikTok link inspection, and translation show a clear setup message instead of attempting a malformed relative request.
+## Privacy notes
+
+- The speech-recognition model runs locally on the iPhone.
+- Media is not sent to a transcription provider.
+- The model download is the only network requirement for local transcription.
+- Transcript history is stored in the app's local web storage and is not synchronized to an account.
