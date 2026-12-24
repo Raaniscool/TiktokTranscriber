@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: transcribely-ios-ipa-main
-  cancel-in-progress: false
+  group: transcribely-ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-unsigned-ipa:
