@@ -84,7 +84,8 @@ def run_ffmpeg(args: list[str], timeout: int = 900) -> None:
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=408, detail="Media processing took too long.") from exc
     if result.returncode != 0:
-        raise HTTPException(status_code=422, detail=(result.stderr or "FFmpeg could not read this media file.")[-900:])
+        logging.warning("FFmpeg could not process uploaded media: %s", (result.stderr or "")[-1200:])
+        raise HTTPException(status_code=422, detail="This media file could not be decoded. Check that it is a supported, uncorrupted video or audio file.")
 
 
 def prepare_audio(source_path: Path, work_dir: Path) -> list[tuple[Path, float]]:
