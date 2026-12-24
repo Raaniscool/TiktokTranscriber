@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import logging
 import math
 import os
@@ -14,7 +15,7 @@ from typing import Any
 from urllib.parse import urlencode, urlparse
 
 import httpx
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from openai import OpenAI
 from pydantic import BaseModel, Field
@@ -30,7 +31,19 @@ TIKTOK_HOSTS = {"tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"
 
 app = FastAPI(title="Transcribely API", version="0.1.0")
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,capacitor://localhost,https://localhost,http://localhost").split(",") if v.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
+
+def verify_api_access(authorization: str | None = Header(default=None)) -> None:
+    expected = os.getenv("TRANSCRIBELY_ACCESS_TOKEN", "").strip()
+    if not expected:
+        if os.getenv("OPENAI_API_KEY"):
+            raise HTTPException(status_code=503, detail="The backend is not protected yet. Configure TRANSCRIBELY_ACCESS_TOKEN before using paid API routes.")
+        return
+    if len(expected) < 32:
+        raise HTTPException(status_code=503, detail="TRANSCRIBELY_ACCESS_TOKEN must be at least 32 characters long.")
+    supplied = authorization or ""
+    if not hmac.compare_digest(supplied, f"Bearer {expected}"):
+        raise HTTPException(status_code=401, detail="This server requires its private access key. Enter the key in the app's backend access settings.")
 
 
 class InspectRequest(BaseModel):
@@ -143,7 +156,7 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/transcribe")
-def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
+def transcribe(file: UploadFile = File(...), _access: None = Depends(verify_api_access)) -> dict[str, Any]:
     original_name = Path(file.filename or "video").name
     extension = Path(original_name).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
@@ -189,7 +202,7 @@ def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
 
 
 @app.post("/api/links/inspect")
-async def inspect_link(request: InspectRequest) -> dict[str, Any]:
+async def inspect_link(request: InspectRequest, _access: None = Depends(verify_api_access)) -> dict[str, Any]:
     url = request.url.strip()
     if not is_tiktok_url(url):
         raise HTTPException(status_code=400, detail="Only HTTPS TikTok links are supported.")
@@ -222,7 +235,7 @@ async def inspect_link(request: InspectRequest) -> dict[str, Any]:
 
 
 @app.post("/api/translate")
-def translate(request: TranslateRequest) -> dict[str, str]:
+def translate(request: TranslateRequest, _access: None = Depends(verify_api_access)) -> dict[str, str]:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise HTTPException(status_code=503, detail="Translation needs OPENAI_API_KEY on the backend.")
