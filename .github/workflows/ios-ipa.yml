@@ -90,3 +90,5 @@ jobs:
           path: Transcribely-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild trigger after repository visibility was changed.
