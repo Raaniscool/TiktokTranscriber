@@ -16,7 +16,8 @@ export default function App(){
  const [query,setQuery]=useState(""),[link,setLink]=useState(""),[preview,setPreview]=useState<LinkPreview|null>(null);
  const [file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[dragging,setDragging]=useState(false);
- const [translated,setTranslated]=useState(""),[language,setLanguage]=useState("Spanish"),[translating,setTranslating]=useState(false);\n const [accessToken,setAccessToken]=useState(getApiAccessToken),[tokenSaved,setTokenSaved]=useState(()=>Boolean(getApiAccessToken()));
+ const [translated,setTranslated]=useState(""),[language,setLanguage]=useState("Spanish"),[translating,setTranslating]=useState(false);
+ const [accessToken,setAccessToken]=useState(getApiAccessToken),[tokenSaved,setTokenSaved]=useState(()=>Boolean(getApiAccessToken()));
  const fileInput=useRef<HTMLInputElement>(null);
 
  useEffect(()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(history.slice(0,50)));}catch{setNotice("Device storage is full, so this transcript could not be saved locally. Export a copy to keep it.");}},[history]);
