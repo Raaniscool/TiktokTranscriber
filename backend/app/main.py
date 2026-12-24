@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -17,13 +18,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "100")) * 1024 * 1024
+try:
+    MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "100"))
+except ValueError:
+    MAX_UPLOAD_MB = 100
+MAX_UPLOAD_BYTES = max(1, min(MAX_UPLOAD_MB, 1024)) * 1024 * 1024
 MAX_TRANSCRIPTION_BYTES = 24 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
 TIKTOK_HOSTS = {"tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"}
 
 app = FastAPI(title="Transcribely API", version="0.1.0")
-origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if v.strip()]
+origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,capacitor://localhost,https://localhost,http://localhost").split(",") if v.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 
@@ -102,7 +107,8 @@ def transcribe_chunks(chunks: list[tuple[Path, float]]) -> tuple[str, list[dict[
                     timestamp_granularities=["segment"],
                 )
         except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"Speech transcription failed: {str(exc)[:350]}") from exc
+            logging.exception("Speech transcription provider request failed")
+            raise HTTPException(status_code=502, detail="Speech transcription failed. Check the backend logs and API account configuration.") from exc
 
         data = response.model_dump() if hasattr(response, "model_dump") else response
         if data.get("text", "").strip():
@@ -120,11 +126,13 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/transcribe")
-async def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
+def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
     original_name = Path(file.filename or "video").name
     extension = Path(original_name).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=415, detail="Unsupported file type. Upload MP4, MOV, WebM, MP3, WAV, or M4A.")
+    if not os.getenv("OPENAI_API_KEY"):
+        raise HTTPException(status_code=503, detail="The backend is missing OPENAI_API_KEY. Configure it in the backend service environment.")
     if not shutil.which("ffmpeg"):
         raise HTTPException(status_code=503, detail="FFmpeg is not installed on the backend.")
 
@@ -134,13 +142,13 @@ async def transcribe(file: UploadFile = File(...)) -> dict[str, Any]:
         total = 0
         try:
             with source_path.open("wb") as destination:
-                while chunk := await file.read(1024 * 1024):
+                while chunk := file.file.read(1024 * 1024):
                     total += len(chunk)
                     if total > MAX_UPLOAD_BYTES:
                         raise HTTPException(status_code=413, detail=f"File is larger than the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB upload limit.")
                     destination.write(chunk)
         finally:
-            await file.close()
+            file.file.close()
 
         if total == 0:
             raise HTTPException(status_code=400, detail="The uploaded file is empty.")
@@ -174,6 +182,8 @@ async def inspect_link(request: InspectRequest) -> dict[str, Any]:
             response = await client.get(endpoint, headers={"User-Agent": "Transcribely/0.1"})
         if response.status_code == 200:
             data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("TikTok returned an unexpected preview response.")
             return {
                 "valid": True,
                 "embedAvailable": True,
@@ -211,4 +221,5 @@ def translate(request: TranslateRequest) -> dict[str, str]:
             raise ValueError("The translation model returned an empty response.")
         return {"translated_text": translated}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Translation failed: {str(exc)[:300]}") from exc
+        logging.exception("Translation provider request failed")
+        raise HTTPException(status_code=502, detail="Translation failed. Check the backend logs and API account configuration.") from exc
