@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {AudioLines,ArrowDownToLine,ArrowLeft,ArrowUpRight,Check,ChevronRight,Copy,FileAudio,FileText,FileVideo,History,Languages,Link2,LoaderCircle,Mic2,MoreHorizontal,Plus,Search,Share2,Sparkles,Upload,X} from "lucide-react";
+import {AudioLines,ArrowDownToLine,ArrowLeft,ArrowUpRight,Check,ChevronRight,Copy,FileAudio,FileText,FileVideo,History,Languages,Link2,LoaderCircle,Mic2,MoreHorizontal,Plus,Search,Share2,ShieldCheck,Sparkles,Upload,X} from "lucide-react";
 import type {LinkPreview,Transcript} from "./types";
 import {formatTime,safeTitle,toSrt,downloadText,isTikTokUrl} from "./lib/transcript";
-import {inspectTikTokLink,transcribeMedia,translateTranscript} from "./lib/api";
+import {getApiAccessToken,inspectTikTokLink,saveApiAccessToken,transcribeMedia,translateTranscript} from "./lib/api";
 
 const STORAGE_KEY="transcribely-history-v1";
 type View="home"|"history"|"detail";
@@ -16,7 +16,7 @@ export default function App(){
  const [query,setQuery]=useState(""),[link,setLink]=useState(""),[preview,setPreview]=useState<LinkPreview|null>(null);
  const [file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[dragging,setDragging]=useState(false);
- const [translated,setTranslated]=useState(""),[language,setLanguage]=useState("Spanish"),[translating,setTranslating]=useState(false);
+ const [translated,setTranslated]=useState(""),[language,setLanguage]=useState("Spanish"),[translating,setTranslating]=useState(false);\n const [accessToken,setAccessToken]=useState(getApiAccessToken),[tokenSaved,setTokenSaved]=useState(()=>Boolean(getApiAccessToken()));
  const fileInput=useRef<HTMLInputElement>(null);
 
  useEffect(()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(history.slice(0,50)));}catch{setNotice("Device storage is full, so this transcript could not be saved locally. Export a copy to keep it.");}},[history]);
@@ -28,6 +28,7 @@ export default function App(){
 
  function chooseFile(f?:File){if(!f)return;setFile(null);if(fileInput.current)fileInput.current.value="";setError("");setNotice("");setPreview(null);if(!/\.(mp4|mov|m4v|webm|mp3|wav|m4a|aac|ogg|flac)$/i.test(f.name)){setError("Choose a video or audio file such as MP4, MOV, WebM, MP3, WAV, or M4A.");return;}if(f.size===0){setError("That file is empty. Choose another video or audio file.");return;}if(f.size>100*1024*1024){setError("This first version supports files up to 100 MB.");return;}setFile(f);}
  function removeFile(){setFile(null);if(fileInput.current)fileInput.current.value="";}
+ function saveAccessToken(){try{saveApiAccessToken(accessToken);setTokenSaved(Boolean(accessToken.trim()));setError("");setNotice(accessToken.trim()?"Private backend key saved on this device.":"Private backend key removed.");}catch(e){setTokenSaved(false);setError(e instanceof Error?e.message:"Could not save the private backend key.");}}
  async function handleInspect(){setError("");setNotice("");setPreview(null);if(!isTikTokUrl(link.trim())){setError("Paste a full HTTPS TikTok link, including tiktok.com.");return;}setBusy(true);try{const p=await inspectTikTokLink(link.trim());setPreview(p);setNotice(p.message);}catch(e){setError(e instanceof Error?e.message:"Couldn't inspect that link.");}finally{setBusy(false);}}
  async function handleTranscribe(){if(!file||busy)return;setError("");setNotice("");setBusy(true);setProgress(3);try{const result=await transcribeMedia(file,setProgress);setHistory(h=>[result,...h.filter(x=>x.id!==result.id)].slice(0,50));setSelected(result);setTranslated("");setView("detail");setFile(null);if(fileInput.current)fileInput.current.value="";}catch(e){setError(e instanceof Error?e.message:"Transcription failed. Please try again.");}finally{setBusy(false);setProgress(0);}}
  async function handleTranslate(){if(!selected||translating)return;setTranslating(true);setError("");try{setTranslated(await translateTranscript(selected.text,language));}catch(e){setError(e instanceof Error?e.message:"Translation failed.");}finally{setTranslating(false);}}
@@ -49,6 +50,14 @@ export default function App(){
    <div className="content-wrap">
     {view==="home"&&<>
      <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR WORDS, IN WRITING</div><h1>Every video has<br/><span>a story to tell.</span></h1><p className="welcome-copy">Turn the audio in your videos into clean, timestamped text in just a few steps.</p></div><div className="hero-art" aria-hidden="true"><div className="art-glow"/><div className="art-card art-card-back"><span/><span/><span/></div><div className="art-card art-card-front"><div className="sound-wave">{Array.from({length:15},(_,i)=><i key={i} style={{height:(12+(i*17)%32)+"px"}}/>)}</div><div className="art-lines"><b/><b/><b/></div><div className="art-check"><Check size={17}/></div></div><div className="art-floating"><AudioLines size={19}/></div></div></section>
+     <details className="api-settings">
+      <summary><span><ShieldCheck size={15}/> Backend access settings</span><ChevronRight size={15}/></summary>
+      <div className="api-settings-body">
+       <p>After your private transcription server is deployed, paste its access key here. The key is saved only on this device and is not part of the app build.</p>
+       <div className="api-key-row"><input type="password" autoComplete="off" value={accessToken} onChange={e=>{setAccessToken(e.target.value);setTokenSaved(false);}} placeholder="Paste your private backend access key"/><button className="secondary-button" onClick={saveAccessToken}>Save key</button></div>
+       <small>{tokenSaved?"A private key is saved on this device.":"No private key is saved."}</small>
+      </div>
+     </details>
      <section className="workspace-card">
       <div className="section-head"><div><div className="section-kicker">START HERE</div><h2>What would you like to transcribe?</h2></div><span className="step-pill"><span>01</span> INPUT</span></div>
       <div className="mode-tabs" role="tablist" aria-label="Input method"><button className={mode==="upload"?"selected":""} onClick={()=>{setMode("upload");setError("");}}><Upload size={17}/> Upload a file</button><button className={mode==="link"?"selected":""} onClick={()=>{setMode("link");setError("");}}><Link2 size={17}/> Paste a TikTok link</button></div>
