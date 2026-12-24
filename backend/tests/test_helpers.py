@@ -65,3 +65,25 @@ def test_capacitor_origins_are_allowed_by_default():
         },
     )
     assert response.headers.get("access-control-allow-origin") == "capacitor://localhost"
+
+
+def test_paid_backend_requires_access_token(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.delenv("TRANSCRIBELY_ACCESS_TOKEN", raising=False)
+    response = client.post("/api/links/inspect", json={"url": "https://example.com/video"})
+    assert response.status_code == 503
+    assert "TRANSCRIBELY_ACCESS_TOKEN" in response.json()["detail"]
+
+
+def test_private_access_token_is_checked(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("TRANSCRIBELY_ACCESS_TOKEN", "x" * 40)
+    response = client.post("/api/links/inspect", json={"url": "https://example.com/video"})
+    assert response.status_code == 401
+
+    authorized = client.post(
+        "/api/links/inspect",
+        json={"url": "https://example.com/video"},
+        headers={"Authorization": f"Bearer {'x' * 40}"},
+    )
+    assert authorized.status_code == 400
