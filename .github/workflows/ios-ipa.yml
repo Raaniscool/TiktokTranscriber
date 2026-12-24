@@ -1,0 +1,92 @@
+name: Build Transcribely iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/ios-ipa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: transcribely-ios-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out app source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web app
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+
+      - name: Generate Capacitor iOS project
+        run: |
+          if [ ! -d "ios/App/App.xcodeproj" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Build unsigned iOS app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/TranscribelyBuild" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Validate app bundle and package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/TranscribelyBuild/Build/Products/Release-iphoneos/App.app"
+          PLIST="$APP_PATH/Info.plist"
+          test -d "$APP_PATH"
+          test -f "$PLIST"
+
+          # Ensure metadata required by sideloading tools is present.
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string App' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$PLIST" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$PLIST"
+
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")
+          PACKAGE_TYPE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$PLIST")
+          test "$PACKAGE_TYPE" = "APPL"
+          test -s "$APP_PATH/$EXECUTABLE"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST"
+
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          /usr/bin/ditto "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/App.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/Transcribely-unsigned.ipa"
+          test -s "$GITHUB_WORKSPACE/Transcribely-unsigned.ipa"
+          /usr/bin/unzip -l "$GITHUB_WORKSPACE/Transcribely-unsigned.ipa" | head -60
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Transcribely-unsigned-IPA
+          path: Transcribely-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
