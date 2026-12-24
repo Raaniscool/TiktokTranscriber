@@ -1,0 +1,6 @@
+import type {LinkPreview,Transcript} from "../types";
+const API=(import.meta.env.VITE_API_BASE_URL||"").replace(/\/$/,"");
+async function errorText(r:Response){try{const d=await r.json() as{detail?:string;message?:string};return d.detail||d.message||`Request failed (${r.status})`;}catch{return`Request failed (${r.status})`;}}
+export async function transcribeMedia(file:File,onProgress?:(n:number)=>void):Promise<Transcript>{const body=new FormData();body.append("file",file);onProgress?.(8);const r=await fetch(`${API}/api/transcribe`,{method:"POST",body});onProgress?.(92);if(!r.ok)throw new Error(await errorText(r));const d=await r.json() as Transcript;onProgress?.(100);return d;}
+export async function inspectTikTokLink(url:string):Promise<LinkPreview>{const r=await fetch(`${API}/api/links/inspect`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});if(!r.ok)throw new Error(await errorText(r));return r.json() as Promise<LinkPreview>;}
+export async function translateTranscript(text:string,targetLanguage:string):Promise<string>{const r=await fetch(`${API}/api/translate`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,target_language:targetLanguage})});if(!r.ok)throw new Error(await errorText(r));const d=await r.json() as{translated_text:string};return d.translated_text;}
